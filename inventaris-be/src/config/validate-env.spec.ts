@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from '../src/config/validate-env.js';
+import { validateEnv } from './validate-env.js';
 
 describe('validateEnv', () => {
   it('throws when JWT_SECRET is missing', () => {
