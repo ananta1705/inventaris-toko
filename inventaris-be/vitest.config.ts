@@ -14,7 +14,14 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['test/**/*.spec.ts'],
+    include: ['src/**/*.spec.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.spec.ts'],
+      reporter: ['text', 'html'],
+      reportsDirectory: './coverage',
+    },
   },
   plugins: [
     swc.vite({
