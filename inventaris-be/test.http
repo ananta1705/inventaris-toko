@@ -12,8 +12,27 @@ Content-Type: application/json
 
 { "name": "Elektronik" }
 
-### 3. Ambil semua produk
+### 2b. Ambil detail kategori
+GET {{baseUrl}}/categories/{{createCategory.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### 2c. Perbarui kategori
+PATCH {{baseUrl}}/categories/{{createCategory.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Elektronik & Aksesoris" }
+
+### 3. Ambil semua produk (default pagination skip=0, take=20)
 GET {{baseUrl}}/products
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### 3b. Ambil produk dengan pagination kustom
+GET {{baseUrl}}/products?skip=0&take=10
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### 3c. Ambil produk take melebihi batas (> 100) -> 400
+GET {{baseUrl}}/products?take=101
 Authorization: Bearer {{login.response.body.accessToken}}
 
 ### 4. Tambah produk
@@ -24,11 +43,17 @@ Content-Type: application/json
 
 {
   "name": "Mouse Wireless",
+  "sku": "MW-001",
   "description": "Mouse ergonomis 2.4GHz",
   "price": 150000,
   "stock": 4,
+  "minStock": 5,
   "categoryId": "{{createCategory.response.body.id}}"
 }
+
+### 4b. Ambil detail produk
+GET {{baseUrl}}/products/{{createProduct.response.body.id}}
+Authorization: Bearer {{login.response.body.accessToken}}
 
 ### 5. Cari & filter produk (search + categoryId + lowStock)
 GET {{baseUrl}}/products?search=Mouse&categoryId={{createCategory.response.body.id}}&lowStock=true
