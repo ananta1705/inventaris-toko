@@ -4,8 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
+import { UpdateCategoryDto } from './dto/update-category.dto.js';
 
 @Injectable()
 export class CategoriesService {
@@ -20,39 +22,75 @@ export class CategoriesService {
     });
   }
 
+  async findOne(id: string) {
+    const category = await this.prisma.category.findUnique({
+      where: { id },
+    });
+    if (!category) {
+      throw new NotFoundException('Kategori tidak ditemukan');
+    }
+    return category;
+  }
+
   async create(dto: CreateCategoryDto) {
     const trimmedName = dto.name.trim();
     if (!trimmedName) {
       throw new BadRequestException('Nama kategori tidak boleh kosong');
     }
 
-    const existing = await this.prisma.category.findUnique({
-      where: { name: trimmedName },
-    });
-    if (existing) {
-      throw new ConflictException('Kategori sudah ada');
+    try {
+      return await this.prisma.category.create({
+        data: { name: trimmedName },
+      });
+    } catch (error) {
+      this.handlePrismaError(error);
+    }
+  }
+
+  async update(id: string, dto: UpdateCategoryDto) {
+    const data: Prisma.CategoryUpdateInput = {};
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Nama kategori tidak boleh kosong');
+      }
+      data.name = trimmedName;
     }
 
-    return this.prisma.category.create({
-      data: { name: trimmedName },
-      include: {
-        _count: { select: { products: true } },
-      },
-    });
+    try {
+      return await this.prisma.category.update({
+        where: { id },
+        data,
+      });
+    } catch (error) {
+      this.handlePrismaError(error);
+    }
   }
 
   async remove(id: string) {
-    const category = await this.prisma.category.findUnique({
-      where: { id },
-      include: { _count: { select: { products: true } } },
+    const usedCount = await this.prisma.product.count({
+      where: { categoryId: id },
     });
-    if (!category) {
-      throw new NotFoundException('Kategori tidak ditemukan');
-    }
-    if (category._count.products > 0) {
+    if (usedCount > 0) {
       throw new ConflictException('Kategori masih digunakan oleh produk');
     }
 
-    await this.prisma.category.delete({ where: { id } });
+    try {
+      await this.prisma.category.delete({ where: { id } });
+    } catch (error) {
+      this.handlePrismaError(error);
+    }
+  }
+
+  private handlePrismaError(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Kategori sudah ada');
+      }
+      if (error.code === 'P2025') {
+        throw new NotFoundException('Kategori tidak ditemukan');
+      }
+    }
+    throw error;
   }
 }
