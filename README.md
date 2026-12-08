@@ -27,7 +27,7 @@ Project ini mengimplementasikan sistem autentikasi dan keamanan dasar pada aplik
 - **class-validator** & **class-transformer**
 - **helmet** (security HTTP headers)
 - **@nestjs/throttler** (rate limiting global)
-- **Vitest** (`vitest`) untuk pengujian
+- **Vitest** (`vitest`), **@vitest/coverage-v8**, & **Supertest** untuk unit test, coverage, dan E2E testing
 - **oxlint** untuk linting
 
 ### Frontend (`inventaris-fe`)
@@ -43,6 +43,7 @@ Project ini mengimplementasikan sistem autentikasi dan keamanan dasar pada aplik
 inventaris-toko/
 ├── inventaris-be/
 │   ├── prisma/
+│   │   ├── migrations/
 │   │   └── schema.prisma
 │   ├── src/
 │   │   ├── auth/
@@ -57,12 +58,16 @@ inventaris-toko/
 │   │   │   │   └── jwt.strategy.ts
 │   │   │   ├── auth.controller.ts
 │   │   │   ├── auth.module.ts
+│   │   │   ├── auth.service.spec.ts
 │   │   │   └── auth.service.ts
 │   │   ├── categories/
 │   │   │   ├── dto/
-│   │   │   │   └── create-category.dto.ts
+│   │   │   │   ├── create-category.dto.ts
+│   │   │   │   └── update-category.dto.ts
+│   │   │   ├── categories.controller.spec.ts
 │   │   │   ├── categories.controller.ts
 │   │   │   ├── categories.module.ts
+│   │   │   ├── categories.service.spec.ts
 │   │   │   └── categories.service.ts
 │   │   ├── common/
 │   │   │   ├── filters/
@@ -70,6 +75,7 @@ inventaris-toko/
 │   │   │   └── middleware/
 │   │   │       └── logger.middleware.ts
 │   │   ├── config/
+│   │   │   ├── validate-env.spec.ts
 │   │   │   └── validate-env.ts
 │   │   ├── prisma/
 │   │   │   ├── prisma.module.ts
@@ -79,15 +85,16 @@ inventaris-toko/
 │   │   │   │   ├── create-product.dto.ts
 │   │   │   │   ├── query-product.dto.ts
 │   │   │   │   └── update-product.dto.ts
+│   │   │   ├── products.controller.spec.ts
 │   │   │   ├── products.controller.ts
 │   │   │   ├── products.module.ts
+│   │   │   ├── products.service.spec.ts
 │   │   │   └── products.service.ts
 │   │   ├── app.module.ts
 │   │   └── main.ts
 │   ├── test/
-│   │   ├── app.e2e.spec.ts
-│   │   ├── auth.service.spec.ts
-│   │   └── validate-env.spec.ts
+│   │   ├── app.e2e-spec.ts
+│   │   └── inventaris.e2e-spec.ts
 │   ├── test.http
 │   ├── .env
 │   ├── .env.example
@@ -96,6 +103,7 @@ inventaris-toko/
 │   ├── package.json
 │   ├── tsconfig.build.json
 │   ├── tsconfig.json
+│   ├── vitest.config.e2e.ts
 │   └── vitest.config.ts
 │
 ├── inventaris-fe/
@@ -235,12 +243,22 @@ npm run start:dev
 
 Backend berjalan pada `http://localhost:3001`.
 
-Perintah validasi backend:
+Perintah validasi & pengujian backend (Modul 12):
 
 ```powershell
 npm run build
+npx tsc --noEmit
 npm run lint
 npm test
+npm run test:cov
+npm run test:e2e
+```
+
+Untuk mencetak SQL query Prisma saat debug:
+
+```powershell
+$env:PRISMA_LOG_QUERY = "true"
+npm run start:dev
 ```
 
 ---
@@ -277,15 +295,18 @@ npm run lint
 | Method | Path | Deskripsi | Status Sukses |
 | --- | --- | --- | --- |
 | `GET` | `/categories` | Mengambil semua kategori beserta jumlah produk | `200` |
+| `GET` | `/categories/:id` | Mengambil detail kategori berdasarkan UUID | `200` |
 | `POST` | `/categories` | Membuat kategori baru (`{ name }`) | `201` |
+| `PATCH` | `/categories/:id` | Memperbarui nama kategori berdasarkan UUID | `200` |
 | `DELETE` | `/categories/:id` | Menghapus kategori berdasarkan UUID (ditolak `409` jika masih memiliki produk) | `204` |
 
 ### Products (Wajib header `Authorization: Bearer <token>`)
 
 | Method | Path | Deskripsi | Status Sukses |
 | --- | --- | --- | --- |
-| `GET` | `/products` | Mengambil produk; mendukung query `?search=...&categoryId=<uuid>&lowStock=true` | `200` |
-| `POST` | `/products` | Menambah produk (`name`, `description?`, `price`, `stock`, `categoryId`) | `201` |
+| `GET` | `/products` | Mengambil produk; mendukung query `?search=...&categoryId=<uuid>&lowStock=true&skip=0&take=20` (`take` maks `100`) | `200` |
+| `GET` | `/products/:id` | Mengambil detail produk berdasarkan UUID | `200` |
+| `POST` | `/products` | Menambah produk (`name`, `sku?`, `description?`, `price`, `stock?`, `minStock?`, `categoryId`) | `201` |
 | `PATCH` | `/products/:id` | Memperbarui data produk berdasarkan UUID | `200` |
 | `DELETE` | `/products/:id` | Menghapus produk berdasarkan UUID | `204` |
 
