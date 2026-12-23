@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import type { RequestHandler } from 'express';
 import * as helmetModule from 'helmet';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -18,10 +19,12 @@ describe('App (e2e smoke)', () => {
 
     app = moduleFixture.createNestApplication();
     // main.ts TIDAK ikut dijalankan: pasang ulang konfigurasi globalnya
-    const helmet =
-      typeof helmetModule.default === 'function'
-        ? helmetModule.default
-        : (helmetModule as unknown as typeof helmetModule.default);
+    type HelmetFactory = () => RequestHandler;
+    const rawHelmet = helmetModule as unknown as { default?: unknown };
+    const helmet: HelmetFactory =
+      typeof rawHelmet.default === 'function'
+        ? (rawHelmet.default as HelmetFactory)
+        : (helmetModule as unknown as HelmetFactory);
     app.use(helmet());
     app.enableCors(buildCorsOptions(process.env.CORS_ORIGIN));
     app.useGlobalPipes(
