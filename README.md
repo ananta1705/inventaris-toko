@@ -194,6 +194,9 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/inventaris_toko?schema=public"
 JWT_SECRET="tempel-hasil-perintah-di-atas"
 JWT_EXPIRES_IN="1d"
+AI_PROVIDER="groq"
+AI_API_KEY="ISI_DENGAN_API_KEY_GROQ_GEMINI_ATAU_OPENROUTER"
+AI_MODEL=""
 ```
 
 > **Penting:** Aplikasi akan gagal start jika `JWT_SECRET` kosong (`validateEnv`). Jangan pernah menyimpan `.env` ke Git.
@@ -310,6 +313,12 @@ npm run lint
 | `PATCH` | `/products/:id` | Memperbarui data produk berdasarkan UUID | `200` |
 | `DELETE` | `/products/:id` | Menghapus produk berdasarkan UUID | `204` |
 
+### AI Assistant (Wajib header `Authorization: Bearer <token>`)
+
+| Method | Path | Deskripsi | Status Sukses |
+| --- | --- | --- | --- |
+| `POST` | `/ai/draft-product` | Mengubah teks bebas (`text`, 5–1000 karakter) menjadi draf produk terstruktur via Groq/Gemini/OpenRouter (human-in-the-loop, tidak auto-save ke DB) | `200` |
+
 ---
 
 ## 12. Cara Melakukan Pengujian JWT
@@ -352,3 +361,26 @@ Hasil yang diharapkan: baris 1–10 bernilai `401`, baris 11–12 bernilai `429`
   - React melakukan auto-escaping pada JSX dan `helmet()` menambahkan security HTTP headers (`X-Content-Type-Options: nosniff`, `Content-Security-Policy`, menghapus `X-Powered-By`).
   - CORS dibatasi hanya untuk `http://localhost:5173`, dan token dikirim melalui header `Authorization: Bearer` (bukan cookie otomatis) sehingga tidak rentan CSRF klasik.
 - **Rate Limiting (`ThrottlerModule` + `ThrottlerGuard`)**: Mengikuti konfigurasi praktikum (`ttl: 60_000` ms, `limit: 10` request per IP per endpoint). *Catatan:* Karena bersifat global, pencarian produk yang terlalu cepat (>10 request/menit) juga dapat memicu `429`, yang ditangani oleh frontend dengan pesan *"Terlalu banyak permintaan, coba lagi sebentar lagi"*.
+
+---
+
+## 14. Deployment Production
+
+Backend dan frontend sudah disiapkan untuk deployment production tanpa nilai hard-coded:
+
+- **Health Check**: `GET /health` (publik, `@SkipThrottle()`, memeriksa koneksi PostgreSQL via `SELECT 1`).
+- **CORS Dinamis**: Diatur lewat `CORS_ORIGIN` (mendukung multi-origin dipisah koma, menolak wildcard `*`) di `inventaris-be/src/config/cors.config.ts`.
+- **Variabel Environment Backend Baru**:
+  - `NODE_ENV` (`development` / `production`)
+  - `PORT` (default `3001`, divalidasi `1–65535`)
+  - `HOST` (default `0.0.0.0`)
+  - `CORS_ORIGIN` (wajib diisi saat `NODE_ENV=production`)
+  - `TRUST_PROXY` (`true` di belakang reverse proxy agar `ThrottlerGuard` membaca IP client asli; otomatis aktif saat `NODE_ENV=production`)
+- **Skrip Production Backend (`inventaris-be/package.json`)**:
+  - `npm run build:prod` (`prisma generate && nest build`)
+  - `npm run prisma:migrate:deploy` (`prisma migrate deploy` — aman & non-interaktif untuk production)
+  - `npm run start:migrate:prod` (`prisma migrate deploy && node dist/main.js`)
+- **Blueprint & Konfigurasi Hosting**:
+  - `render.yaml` — Render Blueprint untuk PostgreSQL + `inventaris-be` (`healthCheckPath: /health`)
+  - `inventaris-be/Dockerfile` & `inventaris-be/.dockerignore` — container multi-stage Node 22-slim + OpenSSL
+  - `inventaris-fe/vercel.json` & `inventaris-fe/public/_redirects` — SPA fallback rewrite untuk Vercel/Netlify
