@@ -1,3 +1,3 @@
-import { handler } from '../dist/vercel.js';
+import { handler } from '../dist/vercel.bundle.mjs';
 
 export default handler;
