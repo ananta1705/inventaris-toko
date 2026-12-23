@@ -1,7 +1,13 @@
-import type { Category, Product, ProductInput } from './types';
+import type { Category, Product, ProductDraft, ProductInput } from './types';
 import { clearSession, getToken, UNAUTHORIZED_EVENT } from './auth';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+if (import.meta.env.PROD && !import.meta.env.VITE_API_URL) {
+  console.warn(
+    '[inventaris-fe] VITE_API_URL belum diset saat build production; menggunakan fallback http://localhost:3001.',
+  );
+}
+const BASE_URL = RAW_API_URL.replace(/\/+$/, '');
 
 export interface AuthResponse {
   accessToken: string;
@@ -51,6 +57,8 @@ export interface ProductFilter {
   search?: string;
   categoryId?: string;
   lowStock?: boolean;
+  skip?: number;
+  take?: number;
 }
 
 export const api = {
@@ -70,6 +78,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
+  updateCategory: (id: string, name: string) =>
+    request<Category>(`/categories/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
   deleteCategory: (id: string) =>
     request<void>(`/categories/${id}`, { method: 'DELETE' }),
   getProducts: (f: ProductFilter) => {
@@ -77,6 +90,8 @@ export const api = {
     if (f.search) params.set('search', f.search);
     if (f.categoryId) params.set('categoryId', f.categoryId);
     if (f.lowStock) params.set('lowStock', 'true');
+    if (typeof f.skip === 'number') params.set('skip', String(f.skip));
+    if (typeof f.take === 'number') params.set('take', String(f.take));
     const qs = params.toString();
     return request<Product[]>(`/products${qs ? `?${qs}` : ''}`);
   },
@@ -85,11 +100,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  updateProduct: (id: string, data: ProductInput) =>
+  updateProduct: (id: string, data: Partial<ProductInput>) =>
     request<Product>(`/products/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
   deleteProduct: (id: string) =>
     request<void>(`/products/${id}`, { method: 'DELETE' }),
+  draftProduct: (text: string) =>
+    request<ProductDraft>('/ai/draft-product', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
 };
