@@ -2,7 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import helmet from 'helmet';
+import * as helmetModule from 'helmet';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { buildCorsOptions } from './config/cors.config.js';
@@ -20,6 +20,10 @@ async function bootstrap() {
     app.set('trust proxy', 1);
   }
 
+  const helmet =
+    typeof helmetModule.default === 'function'
+      ? helmetModule.default
+      : (helmetModule as unknown as typeof helmetModule.default);
   app.use(helmet());
   app.enableCors(buildCorsOptions(config.get<string>('CORS_ORIGIN')));
   app.useGlobalPipes(
