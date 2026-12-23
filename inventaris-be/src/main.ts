@@ -32,6 +32,10 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
 
   const port = Number(config.get<string>('PORT') ?? 3001);
+  if (process.env.VERCEL) {
+    await app.listen(port);
+    return;
+  }
   const host = config.get<string>('HOST') ?? '0.0.0.0';
   await app.listen(port, host);
 }
