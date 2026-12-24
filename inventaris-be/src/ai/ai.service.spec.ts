@@ -188,4 +188,87 @@ describe('AiService', () => {
     expect(result.name).toBe('Keyboard USB');
     expect(result.categoryId).toBe('cat-1');
   });
+
+  it('membersihkan tanda kutip pembungkus pada AI_API_KEY, AI_PROVIDER, dan AI_MODEL', async () => {
+    configValues.AI_PROVIDER = ' "gemini" ';
+    configValues.AI_API_KEY = ' "gemini-quoted-key" ';
+    configValues.AI_MODEL = ' "gemini-2.5-flash" ';
+
+    fetchSpy.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      name: 'Kopi Arabika',
+                      description: '250g',
+                      price: 65000,
+                      stock: 15,
+                      categoryName: null,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await service.draftProduct({
+      text: 'Kopi Arabika 250g harga 65000 stok 15',
+    });
+
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('gemini-2.5-flash:generateContent');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe(
+      'gemini-quoted-key',
+    );
+    expect(result.name).toBe('Kopi Arabika');
+  });
+
+  it('mendeteksi provider Gemini otomatis dari prefix AIza meski AI_PROVIDER masih groq', async () => {
+    configValues.AI_PROVIDER = 'groq';
+    configValues.AI_API_KEY = 'AIzaSyFakeKeyForPrefixDetection';
+
+    fetchSpy.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      name: 'Teh Hijau',
+                      description: 'Kemasan 100g',
+                      price: 30000,
+                      stock: 10,
+                      categoryName: null,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await service.draftProduct({
+      text: 'Teh Hijau 100g harga 30000 stok 10',
+    });
+
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('generativelanguage.googleapis.com');
+    expect(url).toContain('gemini-2.5-flash:generateContent');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe(
+      'AIzaSyFakeKeyForPrefixDetection',
+    );
+  });
 });

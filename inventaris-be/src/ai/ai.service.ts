@@ -29,7 +29,7 @@ export class AiService {
   ) {}
 
   async draftProduct(dto: DraftProductDto): Promise<ProductDraftResult> {
-    const apiKey = (this.config.get<string>('AI_API_KEY') ?? '').trim();
+    const apiKey = this.cleanEnvValue(this.config.get<string>('AI_API_KEY'));
     if (!apiKey || apiKey.startsWith('ISI_DENGAN_')) {
       throw new ServiceUnavailableException(
         'Layanan AI belum dikonfigurasi. Isi AI_API_KEY pada file .env backend.',
@@ -38,8 +38,11 @@ export class AiService {
 
     const provider = this.resolveProvider(
       this.config.get<string>('AI_PROVIDER'),
+      apiKey,
     );
-    const configuredModel = (this.config.get<string>('AI_MODEL') ?? '').trim();
+    const configuredModel = this.cleanEnvValue(
+      this.config.get<string>('AI_MODEL'),
+    );
 
     const categories = await this.prisma.category.findMany({
       select: { id: true, name: true },
@@ -60,8 +63,29 @@ export class AiService {
     return normalizeProductDraft(rawText, categories);
   }
 
-  private resolveProvider(raw?: string): AiProvider {
-    const normalized = (raw ?? 'groq').trim().toLowerCase();
+  private cleanEnvValue(raw?: string): string {
+    const trimmed = (raw ?? '').trim();
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      return trimmed.slice(1, -1).trim();
+    }
+    return trimmed;
+  }
+
+  private resolveProvider(raw?: string, apiKey?: string): AiProvider {
+    if (apiKey?.startsWith('AIza')) {
+      return 'gemini';
+    }
+    if (apiKey?.startsWith('sk-or-')) {
+      return 'openrouter';
+    }
+    if (apiKey?.startsWith('gsk_')) {
+      return 'groq';
+    }
+
+    const normalized = this.cleanEnvValue(raw).toLowerCase();
     if (normalized === 'gemini' || normalized === 'openrouter') {
       return normalized;
     }
@@ -98,11 +122,12 @@ export class AiService {
     userMessage: string,
   ): Promise<string> {
     let url: string;
+    let model: string;
     let headers: Record<string, string>;
     let body: Record<string, unknown>;
 
     if (provider === 'gemini') {
-      const model = configuredModel || 'gemini-2.0-flash';
+      model = configuredModel || 'gemini-2.5-flash';
       url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       headers = {
         'Content-Type': 'application/json',
@@ -118,7 +143,7 @@ export class AiService {
         },
       };
     } else if (provider === 'openrouter') {
-      const model = configuredModel || 'meta-llama/llama-3.3-70b-instruct:free';
+      model = configuredModel || 'meta-llama/llama-3.3-70b-instruct:free';
       url = 'https://openrouter.ai/api/v1/chat/completions';
       headers = {
         'Content-Type': 'application/json',
@@ -134,7 +159,7 @@ export class AiService {
         max_tokens: MAX_OUTPUT_TOKENS,
       };
     } else {
-      const model = configuredModel || 'llama-3.3-70b-versatile';
+      model = configuredModel || 'llama-3.3-70b-versatile';
       url = 'https://api.groq.com/openai/v1/chat/completions';
       headers = {
         'Content-Type': 'application/json',
@@ -178,7 +203,7 @@ export class AiService {
 
     if (!res.ok) {
       this.logger.warn(
-        `AI provider (${provider}) responded with HTTP ${res.status}`,
+        `AI provider (${provider}, model=${model}) responded with HTTP ${res.status}`,
       );
       if (res.status === 401 || res.status === 403) {
         throw new BadGatewayException(
