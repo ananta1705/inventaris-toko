@@ -18,6 +18,7 @@ type AiProvider = 'groq' | 'gemini' | 'openrouter';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_OUTPUT_TOKENS = 300;
+const OPENROUTER_MAX_OUTPUT_TOKENS = 1_000;
 
 @Injectable()
 export class AiService {
@@ -156,7 +157,7 @@ export class AiService {
           { role: 'user', content: userMessage },
         ],
         temperature: 0.1,
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: OPENROUTER_MAX_OUTPUT_TOKENS,
       };
     } else {
       model = configuredModel || 'llama-3.3-70b-versatile';

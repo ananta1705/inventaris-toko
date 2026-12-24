@@ -66,17 +66,9 @@ function parseNonNegativeInt(
   return { ok: true, value: Math.round(num) };
 }
 
-function extractJsonObject(rawText: string): Record<string, unknown> | null {
-  const trimmed = rawText.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
-
+function tryParseJsonObject(text: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(candidate);
+    const parsed: unknown = JSON.parse(text);
     if (
       typeof parsed === 'object' &&
       parsed !== null &&
@@ -88,6 +80,34 @@ function extractJsonObject(rawText: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+function extractJsonObject(rawText: string): Record<string, unknown> | null {
+  const withoutThink = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (!withoutThink) {
+    return null;
+  }
+
+  const direct = tryParseJsonObject(withoutThink);
+  if (direct) {
+    return direct;
+  }
+
+  const fenceMatch = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(withoutThink);
+  if (fenceMatch) {
+    const fenced = tryParseJsonObject(fenceMatch[1].trim());
+    if (fenced) {
+      return fenced;
+    }
+  }
+
+  const firstBrace = withoutThink.indexOf('{');
+  const lastBrace = withoutThink.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return tryParseJsonObject(withoutThink.slice(firstBrace, lastBrace + 1));
+  }
+
+  return null;
 }
 
 export function normalizeProductDraft(

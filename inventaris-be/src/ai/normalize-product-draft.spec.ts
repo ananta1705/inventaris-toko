@@ -83,4 +83,22 @@ describe('normalizeProductDraft', () => {
     expect(result.fallbackUsed).toBe(true);
     expect(result.warnings.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('mengekstrak JSON valid dari output dengan blok <think> dan teks pengantar', () => {
+    const raw =
+      '<think>Analisis teks produk terlebih dahulu...</think>\nBerikut hasil ekstraksinya:\n{"name":"Mouse Wireless Logitech M170","description":"Warna hitam, koneksi 2.4GHz","price":125000,"stock":25,"categoryName":"Elektronik"}\nSemoga membantu!';
+
+    const result = normalizeProductDraft(raw, categories);
+
+    expect(result).toEqual({
+      name: 'Mouse Wireless Logitech M170',
+      description: 'Warna hitam, koneksi 2.4GHz',
+      price: 125000,
+      stock: 25,
+      categoryId: 'cat-el',
+      suggestedCategoryName: 'Elektronik',
+      fallbackUsed: false,
+      warnings: [],
+    });
+  });
 });
